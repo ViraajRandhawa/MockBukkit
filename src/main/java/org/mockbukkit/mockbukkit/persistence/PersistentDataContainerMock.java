@@ -2,6 +2,7 @@ package org.mockbukkit.mockbukkit.persistence;
 
 import net.kyori.adventure.key.Key;
 import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.ListPersistentDataType;
 import org.bukkit.persistence.PersistentDataAdapterContext;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
@@ -11,6 +12,7 @@ import org.mockbukkit.mockbukkit.exception.UnimplementedOperationException;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -69,7 +71,7 @@ public class PersistentDataContainerMock implements PersistentDataContainer
 	{
 		Object value = map.get(key);
 
-		if (value == null || !type.getPrimitiveType().isInstance(value))
+		if (value == null || !isInstance(type, value))
 		{
 			return null;
 		}
@@ -87,7 +89,34 @@ public class PersistentDataContainerMock implements PersistentDataContainer
 	public <T, Z> boolean has(@NotNull NamespacedKey key, @NotNull PersistentDataType<T, Z> type)
 	{
 		Object value = map.get(key);
-		return value != null && type.getPrimitiveType().isInstance(value);
+		return value != null && isInstance(type, value);
+	}
+
+	/**
+	 * Checks whether a stored value can be read with the given type. Like Paper, a list must also have the element
+	 * type of a list type, and an empty list can be read with any list type.
+	 *
+	 * @param type  The type to read the value with.
+	 * @param value The stored value.
+	 * @return Whether the value can be read with the type.
+	 */
+	private static boolean isInstance(@NotNull PersistentDataType<?, ?> type, @NotNull Object value)
+	{
+		if (!type.getPrimitiveType().isInstance(value))
+		{
+			return false;
+		}
+		if (type instanceof ListPersistentDataType<?, ?> listType)
+		{
+			for (Object element : (List<?>) value)
+			{
+				if (!isInstance(listType.elementType(), element))
+				{
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	@Override

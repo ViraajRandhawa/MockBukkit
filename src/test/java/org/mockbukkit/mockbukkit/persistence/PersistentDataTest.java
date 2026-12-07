@@ -16,11 +16,14 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.inventory.ItemStackMock;
 import org.mockbukkit.mockbukkit.inventory.meta.ItemMetaMock;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MockBukkitExtension.class)
@@ -176,6 +179,52 @@ class PersistentDataTest
 		container.set(key, PersistentDataType.STRING, "Hello world");
 		assertTrue(container.has(key));
 		assertFalse(container.has(key2));
+	}
+
+	@Test
+	void testListWithWrongElementType()
+	{
+		PersistentDataContainer container = new PersistentDataContainerMock();
+		NamespacedKey key = getRandomKey();
+		List<Integer> defaultValue = List.of(1);
+
+		container.set(key, PersistentDataType.LIST.strings(), List.of("value"));
+
+		assertFalse(container.has(key, PersistentDataType.LIST.integers()));
+		assertNull(container.get(key, PersistentDataType.LIST.integers()));
+		assertSame(defaultValue, container.getOrDefault(key, PersistentDataType.LIST.integers(), defaultValue));
+		assertTrue(container.has(key, PersistentDataType.LIST.strings()));
+		assertEquals(List.of("value"), container.get(key, PersistentDataType.LIST.strings()));
+	}
+
+	@Test
+	void testEmptyListHasAnyElementType()
+	{
+		PersistentDataContainer container = new PersistentDataContainerMock();
+		NamespacedKey key = getRandomKey();
+
+		container.set(key, PersistentDataType.LIST.strings(), List.of());
+
+		assertTrue(container.has(key, PersistentDataType.LIST.integers()));
+		assertEquals(List.of(), container.get(key, PersistentDataType.LIST.integers()));
+	}
+
+	@Test
+	void testNestedListWithWrongElementType()
+	{
+		PersistentDataContainer container = new PersistentDataContainerMock();
+		NamespacedKey key = getRandomKey();
+		PersistentDataType<List<List<String>>, List<List<String>>> stringLists =
+				PersistentDataType.LIST.listTypeFrom(PersistentDataType.LIST.strings());
+		PersistentDataType<List<List<Integer>>, List<List<Integer>>> integerLists =
+				PersistentDataType.LIST.listTypeFrom(PersistentDataType.LIST.integers());
+
+		container.set(key, stringLists, List.of(List.of("value")));
+
+		assertFalse(container.has(key, integerLists));
+		assertNull(container.get(key, integerLists));
+		assertTrue(container.has(key, stringLists));
+		assertEquals(List.of(List.of("value")), container.get(key, stringLists));
 	}
 
 }
