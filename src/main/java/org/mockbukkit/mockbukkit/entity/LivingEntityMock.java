@@ -1424,7 +1424,17 @@ public abstract class LivingEntityMock extends EntityMock implements LivingEntit
 	@Override
 	public void heal(double amount, @NotNull EntityRegainHealthEvent.RegainReason regainReason)
 	{
-		throw new UnimplementedOperationException();
+		if (getHealth() <= 0)
+		{
+			return;
+		}
+
+		EntityRegainHealthEvent event = new EntityRegainHealthEvent(this, amount, regainReason);
+		Bukkit.getPluginManager().callEvent(event);
+		if (!event.isCancelled())
+		{
+			setHealth(getHealth() + event.getAmount());
+		}
 	}
 
 	@Override

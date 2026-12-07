@@ -37,6 +37,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -1082,6 +1083,76 @@ class LivingEntityMockTest
 	{
 		// Should not throw, just do nothing
 		assertDoesNotThrow(() -> livingEntity.setActiveItemRemainingTime(10));
+	}
+
+	@Test
+	void testHealRaisesHealthAndFiresEvent()
+	{
+		livingEntity.setHealth(5);
+
+		livingEntity.heal(2, EntityRegainHealthEvent.RegainReason.MAGIC);
+
+		assertEquals(7, livingEntity.getHealth());
+		assertThat(server.getPluginManager(), hasFiredEventInstance(EntityRegainHealthEvent.class));
+	}
+
+	@Test
+	void testHealDoesNotExceedMaxHealth()
+	{
+		livingEntity.setHealth(5);
+
+		livingEntity.heal(1000);
+
+		assertEquals(livingEntity.getMaxHealth(), livingEntity.getHealth());
+	}
+
+	@Test
+	void testHealEventCanBeModified()
+	{
+		AtomicReference<EntityRegainHealthEvent.RegainReason> reason = new AtomicReference<>();
+		server.getPluginManager().registerEvents(new Listener()
+		{
+			@EventHandler
+			void onRegain(EntityRegainHealthEvent event)
+			{
+				reason.set(event.getRegainReason());
+				event.setAmount(1);
+			}
+		}, MockBukkit.createMockPlugin());
+		livingEntity.setHealth(5);
+
+		livingEntity.heal(3);
+
+		assertEquals(EntityRegainHealthEvent.RegainReason.CUSTOM, reason.get());
+		assertEquals(6, livingEntity.getHealth());
+	}
+
+	@Test
+	void testHealEventCanBeCancelled()
+	{
+		server.getPluginManager().registerEvents(new Listener()
+		{
+			@EventHandler
+			void onRegain(EntityRegainHealthEvent event)
+			{
+				event.setCancelled(true);
+			}
+		}, MockBukkit.createMockPlugin());
+		livingEntity.setHealth(5);
+
+		livingEntity.heal(3);
+
+		assertEquals(5, livingEntity.getHealth());
+	}
+
+	@Test
+	void testHealDoesNothingWhenDead()
+	{
+		livingEntity.setHealth(0);
+
+		livingEntity.heal(3);
+
+		assertEquals(0, livingEntity.getHealth());
 	}
 
 }
