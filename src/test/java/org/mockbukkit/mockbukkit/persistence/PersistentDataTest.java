@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MockBukkitExtension.class)
@@ -80,7 +80,7 @@ class PersistentDataTest
 
 		container.set(key, PersistentDataType.INTEGER, 42);
 		assertFalse(container.isEmpty());
-		assertNull(container.get(key, PersistentDataType.STRING));
+		assertThrows(IllegalArgumentException.class, () -> container.get(key, PersistentDataType.STRING));
 
 		assertFalse(container.has(key, PersistentDataType.STRING));
 		assertTrue(container.has(key, PersistentDataType.INTEGER));
@@ -191,10 +191,23 @@ class PersistentDataTest
 		container.set(key, PersistentDataType.LIST.strings(), List.of("value"));
 
 		assertFalse(container.has(key, PersistentDataType.LIST.integers()));
-		assertNull(container.get(key, PersistentDataType.LIST.integers()));
-		assertSame(defaultValue, container.getOrDefault(key, PersistentDataType.LIST.integers(), defaultValue));
+		assertThrows(IllegalArgumentException.class, () -> container.get(key, PersistentDataType.LIST.integers()));
+		assertThrows(IllegalArgumentException.class,
+				() -> container.getOrDefault(key, PersistentDataType.LIST.integers(), defaultValue));
 		assertTrue(container.has(key, PersistentDataType.LIST.strings()));
 		assertEquals(List.of("value"), container.get(key, PersistentDataType.LIST.strings()));
+	}
+
+	@Test
+	void testListTypeSafety()
+	{
+		NamespacedKey key = new NamespacedKey("test", "list");
+		List<String> sample = List.of("value");
+
+		PersistentDataContainer pdc = new PersistentDataContainerMock();
+		pdc.set(key, PersistentDataType.LIST.strings(), sample);
+
+		assertThrows(IllegalArgumentException.class, () -> pdc.get(key, PersistentDataType.LIST.integers()));
 	}
 
 	@Test
@@ -221,8 +234,9 @@ class PersistentDataTest
 
 		container.set(key, stringLists, List.of(List.of("value")));
 
-		assertFalse(container.has(key, integerLists));
-		assertNull(container.get(key, integerLists));
+		// Like Paper, has only compares the outer element type (both are lists), but get checks every level
+		assertTrue(container.has(key, integerLists));
+		assertThrows(IllegalArgumentException.class, () -> container.get(key, integerLists));
 		assertTrue(container.has(key, stringLists));
 		assertEquals(List.of(List.of("value")), container.get(key, stringLists));
 	}

@@ -20,8 +20,15 @@ public abstract class PersistentDataContainerViewMock implements PersistentDataC
 		Preconditions.checkArgument(key != null, "The NamespacedKey key cannot be null");
 		Preconditions.checkArgument(type != null, "The provided type cannot be null");
 
-		final Object value = this.get(key, type);
-		return value != null;
+		try
+		{
+			return this.get(key, type) != null;
+		}
+		catch (IllegalArgumentException e)
+		{
+			// Like Paper, a value of another type is not an error here
+			return false;
+		}
 	}
 
 	@Override

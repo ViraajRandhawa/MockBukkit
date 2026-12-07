@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MockBukkitExtension.class)
@@ -92,6 +93,16 @@ class PersistentDataContainerViewMockTest
 
 		parentContainer.remove(key);
 		assertNull(view.get(key, PersistentDataType.STRING));
+	}
+
+	@Test
+	void testGet_WrongType()
+	{
+		NamespacedKey key = getRandomKey();
+		parentContainer.set(key, PersistentDataType.STRING, "value");
+
+		assertThrows(IllegalArgumentException.class, () -> view.get(key, PersistentDataType.INTEGER));
+		assertThrows(IllegalArgumentException.class, () -> view.getOrDefault(key, PersistentDataType.INTEGER, 1));
 	}
 
 	@Test

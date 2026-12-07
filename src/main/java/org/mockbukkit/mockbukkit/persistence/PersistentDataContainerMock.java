@@ -1,5 +1,6 @@
 package org.mockbukkit.mockbukkit.persistence;
 
+import com.google.common.base.Preconditions;
 import net.kyori.adventure.key.Key;
 import org.bukkit.NamespacedKey;
 import org.bukkit.persistence.ListPersistentDataType;
@@ -71,11 +72,12 @@ public class PersistentDataContainerMock implements PersistentDataContainer
 	{
 		Object value = map.get(key);
 
-		if (value == null || !isInstance(type, value))
+		if (value == null)
 		{
 			return null;
 		}
 
+		checkInstance(type, value);
 		return type.fromPrimitive(type.getPrimitiveType().cast(value), context);
 	}
 
@@ -93,12 +95,12 @@ public class PersistentDataContainerMock implements PersistentDataContainer
 	}
 
 	/**
-	 * Checks whether a stored value can be read with the given type. Like Paper, a list must also have the element
-	 * type of a list type, and an empty list can be read with any list type.
+	 * Checks whether a stored value has the primitive type of the given type. Like Paper, for a list type this also
+	 * compares the type of the list's elements, but only one level deep, and an empty list matches any list type.
 	 *
 	 * @param type  The type to read the value with.
 	 * @param value The stored value.
-	 * @return Whether the value can be read with the type.
+	 * @return Whether the value matches the type.
 	 */
 	private static boolean isInstance(@NotNull PersistentDataType<?, ?> type, @NotNull Object value)
 	{
@@ -108,15 +110,38 @@ public class PersistentDataContainerMock implements PersistentDataContainer
 		}
 		if (type instanceof ListPersistentDataType<?, ?> listType)
 		{
+			Class<?> elementType = listType.elementType().getPrimitiveType();
 			for (Object element : (List<?>) value)
 			{
-				if (!isInstance(listType.elementType(), element))
+				if (!elementType.isInstance(element))
 				{
 					return false;
 				}
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Checks that a stored value can be read with the given type, at every level of nested lists, as Paper does when
+	 * it reads a value.
+	 *
+	 * @param type  The type to read the value with.
+	 * @param value The stored value.
+	 * @throws IllegalArgumentException If the value, or an element of it, has another type.
+	 */
+	private static void checkInstance(@NotNull PersistentDataType<?, ?> type, @NotNull Object value)
+	{
+		Preconditions.checkArgument(type.getPrimitiveType().isInstance(value),
+				"The found object is of the type %s. Expected type %s", value.getClass().getSimpleName(),
+				type.getPrimitiveType().getSimpleName());
+		if (type instanceof ListPersistentDataType<?, ?> listType)
+		{
+			for (Object element : (List<?>) value)
+			{
+				checkInstance(listType.elementType(), element);
+			}
+		}
 	}
 
 	@Override
